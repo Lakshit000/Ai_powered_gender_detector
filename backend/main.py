@@ -5,7 +5,7 @@ import cv2
 import tempfile
 from fastapi import FastAPI, UploadFile, File, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from utils.face_detector import detect_faces
+from utils.face_detector import detect_faces, MEDIAPIPE_AVAILABLE
 
 # Attempt to load Pro-Level DeepFace
 try:
@@ -52,15 +52,21 @@ def find_model_path(filename):
 @app.on_event("startup")
 async def load_legacy_models():
     global age_net, gender_net
+    print(f"MediaPipe Detection: {'AVAILABLE' if DEEPFACE_AVAILABLE or MEDIAPIPE_AVAILABLE else 'NOT FOUND'}")
     if not DEEPFACE_AVAILABLE:
         age_proto = find_model_path("age_deploy.prototxt")
         age_caffe = find_model_path("age_net.caffemodel")
         gen_proto = find_model_path("gender_deploy.prototxt")
         gen_caffe = find_model_path("gender_net.caffemodel")
         if all([age_proto, age_caffe, gen_proto, gen_caffe]):
-            age_net = cv2.dnn.readNet(age_caffe, age_proto)
-            gender_net = cv2.dnn.readNet(gen_caffe, gen_proto)
-            print("Fallback Caffe models initialized.")
+            try:
+                age_net = cv2.dnn.readNet(age_caffe, age_proto)
+                gender_net = cv2.dnn.readNet(gen_caffe, gen_proto)
+                print("Fallback Caffe models initialized.")
+            except Exception as e:
+                print(f"Error loading Caffe models: {e}")
+        else:
+            print("Warning: Legacy Caffe models not found. Prediction accuracy may be affected.")
 
 @app.get("/")
 def read_root():
@@ -84,34 +90,41 @@ async def predict(file: UploadFile = File(...)):
     if DEEPFACE_AVAILABLE:
         try:
             # Production Logic: Use DeepFace with RetinaFace backend
+            # Note: RetinaFace is significantly more accurate than standard OpenCV detections
             with tempfile.NamedTemporaryFile(delete=False, suffix=".jpg") as tmp:
                 cv2.imwrite(tmp.name, image)
                 results = DeepFace.analyze(
                     img_path=tmp.name, 
                     actions=['age', 'gender'],
                     detector_backend='retinaface',
-                    align=True,
-                    enforce_detection=True
+                    enforce_detection=False,
+                    align=True
                 )
                 os.unlink(tmp.name)
             
-            # results is a list of dicts (one per face)
+            # Results is always a list in newer DeepFace versions
+            if not isinstance(results, list): results = [results]
+
             for res in results:
-                # DeepFace returns exact age, map it to groups for stability
+                # Map DeepFace labels to standard UI labels
+                dominant_gender = res['dominant_gender']
+                # DeepFace might return 'Man'/'Woman' or 'Male'/'Female' depending on version/model
+                gender_label = "Male" if dominant_gender.lower() in ['man', 'male'] else "Female"
+                
                 age = res['age']
+                # Finer grained age groups for better UI feedback
                 age_grp = "0-12" if age <= 12 else "13-19" if age <= 19 else "20-35" if age <= 35 else "36-55" if age <= 55 else "56+"
                 
                 region = res['region']
                 faces_data.append({
-                    'gender': res['dominant_gender'],
-                    'gender_confidence': float(res['gender'][res['dominant_gender']]) / 100.0,
+                    'gender': gender_label,
+                    'gender_confidence': float(res['gender'][dominant_gender]) / 100.0,
                     'age_group': age_grp,
                     'exact_age_estimate': int(age),
                     'bounding_box': [region['x'], region['y'], region['w'], region['h']]
                 })
         except Exception as e:
-            print(f"DeepFace failed: {e}. Falling back...")
-            # Fall through to fallback logic
+            print(f"DeepFace analysis failed: {e}. Falling back to legacy SSD models.")
     
     if not faces_data:
         # High-Accuracy Fallback Logic (ResNet SSD + Caffe)

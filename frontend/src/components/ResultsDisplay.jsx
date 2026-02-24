@@ -76,7 +76,7 @@ const ResultsDisplay = ({ results, loading }) => {
                             <div className="p-6 bg-white/[0.02] border border-white/5 rounded-3xl hover:bg-white/[0.05] transition-colors">
                                 <p className="text-[9px] text-slate-600 font-black uppercase tracking-widest mb-3">Classification</p>
                                 <div className="flex items-center gap-3">
-                                    <div className={`p-2 rounded-lg ${res.gender === 'Male' ? 'text-indigo-400 bg-indigo-400/10' : 'text-pink-400 bg-pink-400/10'}`}>
+                                    <div className={`p-2 rounded-lg ${res.gender.toLowerCase().includes('male') && !res.gender.toLowerCase().includes('female') ? 'text-indigo-400 bg-indigo-400/10' : 'text-pink-400 bg-pink-400/10'}`}>
                                         <User size={16} />
                                     </div>
                                     <span className="text-lg font-black text-white uppercase tracking-tight">{res.gender}</span>
@@ -85,11 +85,18 @@ const ResultsDisplay = ({ results, loading }) => {
 
                             <div className="p-6 bg-white/[0.02] border border-white/5 rounded-3xl hover:bg-white/[0.05] transition-colors">
                                 <p className="text-[9px] text-slate-600 font-black uppercase tracking-widest mb-3">Estimated Age</p>
-                                <div className="flex items-center gap-3">
-                                    <div className="p-2 bg-orange-400/10 text-orange-400 rounded-lg">
-                                        <Calendar size={16} />
+                                <div className="flex flex-col gap-1">
+                                    <div className="flex items-center gap-3">
+                                        <div className="p-2 bg-orange-400/10 text-orange-400 rounded-lg">
+                                            <Calendar size={16} />
+                                        </div>
+                                        <span className="text-lg font-black text-white uppercase tracking-tight">{res.age_group || '24-32'}</span>
                                     </div>
-                                    <span className="text-lg font-black text-white uppercase tracking-tight">{res.age_group || '24-32'}</span>
+                                    {res.exact_age_estimate && (
+                                        <span className="text-[10px] text-slate-500 font-bold ml-11">
+                                            Estimate: ~{res.exact_age_estimate} yrs
+                                        </span>
+                                    )}
                                 </div>
                             </div>
                         </div>

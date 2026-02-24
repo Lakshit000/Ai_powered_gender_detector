@@ -4,10 +4,17 @@ import os
 
 try:
     import mediapipe as mp
-    MEDIAPIPE_AVAILABLE = True
-except ImportError:
+    # Explicitly check for solutions attribute which is missing in some 3.14 environments
+    if hasattr(mp, 'solutions'):
+        from mediapipe.solutions import face_detection as mp_face_detection
+        MEDIAPIPE_AVAILABLE = True
+    else:
+        MEDIAPIPE_AVAILABLE = False
+        mp_face_detection = None
+except (ImportError, AttributeError):
     MEDIAPIPE_AVAILABLE = False
     mp = None
+    mp_face_detection = None
 
 # SSD Face Detection Model Paths
 # Check multiple locations because uvicorn might run from different CWD
@@ -41,11 +48,10 @@ def detect_faces(image):
     results = []
     h_img, w_img = image.shape[:2]
 
-    if MEDIAPIPE_AVAILABLE and mp:
-        mp_face_detection = mp.solutions.face_detection
-        with mp_face_detection.FaceDetection(model_selection=1, min_detection_confidence=0.5) as face_detection:
+    if MEDIAPIPE_AVAILABLE and mp_face_detection:
+        with mp_face_detection.FaceDetection(model_selection=1, min_detection_confidence=0.5) as face_detector:
             img_rgb = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
-            mp_results = face_detection.process(img_rgb)
+            mp_results = face_detector.process(img_rgb)
             if mp_results.detections:
                 for detection in mp_results.detections:
                     bbox = detection.location_data.relative_bounding_box
