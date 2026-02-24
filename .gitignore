@@ -1,0 +1,42 @@
+# OS junk files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# IDE files
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Node.js
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.npm
+frontend/node_modules/
+frontend/dist/
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+Backend/__pycache__/
+backend/__pycache__/
+.venv/
+venv/
+ENV/
+env/
+.env
+
+# AI Models (Heavy files - should be downloaded via script)
+backend/model/*.caffemodel
+backend/model/*.prototxt
+
+# Agent / Tooling
+.gemini/
+.agent/
+brain/
+*.webp
+*.log
